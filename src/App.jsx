@@ -14,11 +14,17 @@ const MANAGER = {
 
 function readStore() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    if (saved && Array.isArray(saved.students)) return saved;
+    const saved = JSON.parse(
+      localStorage.getItem(STORAGE_KEY) || "null"
+    );
+
+    if (saved && Array.isArray(saved.students)) {
+      return saved;
+    }
   } catch {
     // Start with an empty student list if saved data is invalid.
   }
+
   return { students: [] };
 }
 
@@ -27,13 +33,19 @@ function App() {
 
   const [session, setSession] = useState(() => {
     try {
-      return JSON.parse(sessionStorage.getItem("school_session") || "null");
+      return JSON.parse(
+        sessionStorage.getItem("school_session") || "null"
+      );
     } catch {
       return null;
     }
   });
 
-  const [login, setLogin] = useState({ email: "", password: "" });
+  const [login, setLogin] = useState({
+    email: "",
+    password: "",
+  });
+
   const [loginError, setLoginError] = useState("");
   const [activePage, setActivePage] = useState("overview");
   const [search, setSearch] = useState("");
@@ -49,25 +61,29 @@ function App() {
   });
 
   const [editingId, setEditingId] = useState(null);
-
-  // PRINT FEATURE: Stores the student currently selected for printing.
   const [studentToPrint, setStudentToPrint] = useState(null);
 
   // Save student information whenever the store changes.
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(store)
+    );
   }, [store]);
 
   // Keep the current login for this browser tab.
   useEffect(() => {
     if (session) {
-      sessionStorage.setItem("school_session", JSON.stringify(session));
+      sessionStorage.setItem(
+        "school_session",
+        JSON.stringify(session)
+      );
     } else {
       sessionStorage.removeItem("school_session");
     }
   }, [session]);
 
-  // PRINT FEATURE: Open the print window after the print document is rendered.
+  // Print the selected student's information.
   useEffect(() => {
     if (!studentToPrint) return;
 
@@ -83,12 +99,16 @@ function App() {
 
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("afterprint", handleAfterPrint);
+      window.removeEventListener(
+        "afterprint",
+        handleAfterPrint
+      );
     };
   }, [studentToPrint]);
 
   const students = store.students || [];
 
+  // Search students.
   const visibleStudents = useMemo(() => {
     const term = search.trim().toLowerCase();
 
@@ -109,17 +129,23 @@ function App() {
 
   const currentStudent =
     session?.role === "student"
-      ? students.find((student) => student.id === session.id)
+      ? students.find(
+          (student) => student.id === session.id
+        )
       : null;
 
-  // Check the manager login first, then check student accounts.
+  // Login.
   function handleLogin(event) {
     event.preventDefault();
     setLoginError("");
 
     const email = login.email.trim().toLowerCase();
 
-    if (email === MANAGER.email && login.password === MANAGER.password) {
+    // Manager login.
+    if (
+      email === MANAGER.email &&
+      login.password === MANAGER.password
+    ) {
       setSession({
         id: MANAGER.id,
         name: MANAGER.name,
@@ -132,6 +158,7 @@ function App() {
       return;
     }
 
+    // Student login.
     const student = students.find(
       (item) =>
         item.email.toLowerCase() === email &&
@@ -155,7 +182,7 @@ function App() {
     setLogin({ email: "", password: "" });
   }
 
-  // Sign out and return to the login screen.
+  // Logout.
   function handleLogout() {
     setSession(null);
     setActivePage("overview");
@@ -164,6 +191,7 @@ function App() {
     setStudentToPrint(null);
   }
 
+  // Reset student form.
   function resetStudentForm() {
     setStudentForm({
       name: "",
@@ -177,7 +205,7 @@ function App() {
     setEditingId(null);
   }
 
-  // Create a student account or update an existing account.
+  // Create or update a student.
   function handleStudentSubmit(event) {
     event.preventDefault();
 
@@ -211,7 +239,9 @@ function App() {
     );
 
     if (duplicateEmail) {
-      setNotice("A student account already uses this email address.");
+      setNotice(
+        "A student account already uses this email address."
+      );
       return;
     }
 
@@ -220,8 +250,13 @@ function App() {
       return;
     }
 
-    if (!editingId && studentForm.password.length < 6) {
-      setNotice("The initial password must contain at least 6 characters.");
+    if (
+      !editingId &&
+      studentForm.password.length < 6
+    ) {
+      setNotice(
+        "The initial password must contain at least 6 characters."
+      );
       return;
     }
 
@@ -258,7 +293,10 @@ function App() {
 
       setStore((previous) => ({
         ...previous,
-        students: [...previous.students, newStudent],
+        students: [
+          ...previous.students,
+          newStudent,
+        ],
       }));
 
       setNotice(
@@ -270,7 +308,7 @@ function App() {
     setActivePage("students");
   }
 
-  // Put selected student details into the form for editing.
+  // Edit student.
   function editStudent(student) {
     setStudentForm({
       name: student.name,
@@ -286,15 +324,13 @@ function App() {
     setActivePage("create");
   }
 
-  // Delete a student after manager confirmation.
+  // Delete student.
   function deleteStudent(student) {
-    if (
-      !window.confirm(
-        `Delete the account for ${student.name}? This cannot be undone.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = window.confirm(
+      `Delete the account for ${student.name}? This cannot be undone.`
+    );
+
+    if (!confirmed) return;
 
     setStore((previous) => ({
       ...previous,
@@ -306,19 +342,89 @@ function App() {
     setNotice(`${student.name}'s account was deleted.`);
   }
 
-  // PRINT FEATURE: Select a student and prepare their information sheet.
+  // Print one student's information.
   function handlePrintStudent(student) {
     setStudentToPrint(student);
   }
 
-  // Show login page when nobody is logged in.
+  // EXPORT ALL STUDENTS TO CSV.
+  // This function is inside App(), so it can access students and setNotice.
+  function exportAllStudents() {
+    if (students.length === 0) {
+      setNotice("There are no students to export.");
+      return;
+    }
+
+    const headers = [
+      "Full Name",
+      "Email Address",
+      "Student Number",
+      "Course",
+      "Academic Year",
+      "Account Status",
+      "Date Created",
+    ];
+
+    const rows = students.map((student) => [
+      student.name,
+      student.email,
+      student.studentNumber,
+      student.course,
+      student.year || "Year 1",
+      "Active",
+      student.createdAt
+        ? new Date(student.createdAt).toLocaleDateString()
+        : "",
+    ]);
+
+    // Escape commas, quotes and other CSV characters.
+    const csvContent = [headers, ...rows]
+      .map((row) =>
+        row
+          .map(
+            (value) =>
+              `"${String(value ?? "").replace(/"/g, '""')}"`
+          )
+          .join(",")
+      )
+      .join("\r\n");
+
+    // UTF-8 BOM helps Microsoft Excel display characters correctly.
+    const blob = new Blob(
+      ["\uFEFF" + csvContent],
+      { type: "text/csv;charset=utf-8;" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "all_students.csv";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    window.setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 1000);
+
+    setNotice(
+      `${students.length} student record(s) exported successfully.`
+    );
+  }
+
+  // LOGIN PAGE.
   if (!session) {
     return (
       <main className="login-shell">
         <section className="login-card">
           <div className="brand-mark">SMS</div>
 
-          <p className="eyebrow">SCHOOL MANAGEMENT SYSTEM</p>
+          <p className="eyebrow">
+            SCHOOL MANAGEMENT SYSTEM
+          </p>
+
           <h1>Welcome back</h1>
 
           <p className="muted">
@@ -331,8 +437,13 @@ function App() {
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="login-form">
-            <label htmlFor="login-email">Email address</label>
+          <form
+            onSubmit={handleLogin}
+            className="login-form"
+          >
+            <label htmlFor="login-email">
+              Email address
+            </label>
 
             <input
               id="login-email"
@@ -342,11 +453,16 @@ function App() {
               placeholder="name@school.com"
               value={login.email}
               onChange={(event) =>
-                setLogin({ ...login, email: event.target.value })
+                setLogin({
+                  ...login,
+                  email: event.target.value,
+                })
               }
             />
 
-            <label htmlFor="login-password">Password</label>
+            <label htmlFor="login-password">
+              Password
+            </label>
 
             <input
               id="login-password"
@@ -356,7 +472,10 @@ function App() {
               placeholder="Enter your password"
               value={login.password}
               onChange={(event) =>
-                setLogin({ ...login, password: event.target.value })
+                setLogin({
+                  ...login,
+                  password: event.target.value,
+                })
               }
             />
 
@@ -376,7 +495,7 @@ function App() {
     );
   }
 
-  // Show the student dashboard.
+  // STUDENT DASHBOARD.
   if (session.role === "student") {
     if (!currentStudent) {
       return (
@@ -437,7 +556,8 @@ function App() {
         <main className="main-area">
           <header className="topbar">
             <div>
-              <span className="muted">Student System /</span> Dashboard
+              <span className="muted">Student System /</span>{" "}
+              Dashboard
             </div>
 
             <span className="topbar-user">
@@ -448,8 +568,12 @@ function App() {
           <div className="page-content">
             <div className="page-heading">
               <div>
-                <p className="eyebrow">YOUR LEARNING SPACE</p>
+                <p className="eyebrow">
+                  YOUR LEARNING SPACE
+                </p>
+
                 <h1>My dashboard</h1>
+
                 <p className="muted">
                   View your registered student information.
                 </p>
@@ -458,11 +582,18 @@ function App() {
 
             <section className="welcome-panel">
               <div>
-                <p className="eyebrow light">WELCOME BACK</p>
-                <h2>Hello, {currentStudent.name.split(" ")[0]}!</h2>
+                <p className="eyebrow light">
+                  WELCOME BACK
+                </p>
+
+                <h2>
+                  Hello, {currentStudent.name.split(" ")[0]}!
+                </h2>
+
                 <p>
-                  Your student account is active. Contact the school manager
-                  if any information needs to be corrected.
+                  Your student account is active. Contact the
+                  school manager if any information needs to be
+                  corrected.
                 </p>
               </div>
 
@@ -472,6 +603,7 @@ function App() {
             <div className="stat-grid student-stats">
               <article className="stat-card">
                 <span className="stat-icon blue">▣</span>
+
                 <div>
                   <p>Student number</p>
                   <h3>{currentStudent.studentNumber}</h3>
@@ -480,6 +612,7 @@ function App() {
 
               <article className="stat-card">
                 <span className="stat-icon purple">⌂</span>
+
                 <div>
                   <p>Programme / course</p>
                   <h3>{currentStudent.course}</h3>
@@ -488,6 +621,7 @@ function App() {
 
               <article className="stat-card">
                 <span className="stat-icon green">◷</span>
+
                 <div>
                   <p>Academic level</p>
                   <h3>{currentStudent.year || "Year 1"}</h3>
@@ -499,12 +633,15 @@ function App() {
               <div className="panel-heading">
                 <div>
                   <h2>My profile</h2>
+
                   <p className="muted">
                     Personal details registered by your manager.
                   </p>
                 </div>
 
-                <span className="status-pill">● Active account</span>
+                <span className="status-pill">
+                  ● Active account
+                </span>
               </div>
 
               <div className="profile-grid">
@@ -530,7 +667,9 @@ function App() {
 
                 <div>
                   <small>Academic year</small>
-                  <strong>{currentStudent.year || "Year 1"}</strong>
+                  <strong>
+                    {currentStudent.year || "Year 1"}
+                  </strong>
                 </div>
               </div>
             </section>
@@ -540,7 +679,7 @@ function App() {
     );
   }
 
-  // Manager dashboard.
+  // MANAGER DASHBOARD.
   return (
     <div className="System-layout">
       <aside className="sidebar">
@@ -620,18 +759,26 @@ function App() {
                 : "Overview"}
           </div>
 
-          <span className="topbar-user">● {session.name}</span>
+          <span className="topbar-user">
+            ● {session.name}
+          </span>
         </header>
 
         <div className="page-content">
+          {/* OVERVIEW PAGE */}
           {activePage === "overview" && (
             <>
               <div className="page-heading">
                 <div>
-                  <p className="eyebrow">SCHOOL ADMINISTRATION</p>
+                  <p className="eyebrow">
+                    SCHOOL ADMINISTRATION
+                  </p>
+
                   <h1>Overview</h1>
+
                   <p className="muted">
-                    Manage student accounts and keep student records up to date.
+                    Manage student accounts and keep student
+                    records up to date.
                   </p>
                 </div>
 
@@ -650,6 +797,7 @@ function App() {
               <div className="stat-grid">
                 <article className="stat-card">
                   <span className="stat-icon blue">♙</span>
+
                   <div>
                     <p>Total students</p>
                     <h3>{students.length}</h3>
@@ -659,17 +807,27 @@ function App() {
 
                 <article className="stat-card">
                   <span className="stat-icon purple">▣</span>
+
                   <div>
                     <p>Courses</p>
+
                     <h3>
-                      {new Set(students.map((student) => student.course)).size}
+                      {
+                        new Set(
+                          students.map(
+                            (student) => student.course
+                          )
+                        ).size
+                      }
                     </h3>
+
                     <small>Unique programmes</small>
                   </div>
                 </article>
 
                 <article className="stat-card">
                   <span className="stat-icon green">✓</span>
+
                   <div>
                     <p>Active accounts</p>
                     <h3>{students.length}</h3>
@@ -682,6 +840,7 @@ function App() {
                 <div className="panel-heading">
                   <div>
                     <h2>Recently added students</h2>
+
                     <p className="muted">
                       The latest student accounts created by you.
                     </p>
@@ -705,39 +864,59 @@ function App() {
             </>
           )}
 
+          {/* STUDENTS PAGE */}
           {activePage === "students" && (
             <>
+              <div className="page-heading">
+                <div>
+                  <p className="eyebrow">
+                    STUDENT DIRECTORY
+                  </p>
 
-              <div className="export-actions">
-                <button
-                  className="button button-outline"
-                  onClick={exportAllStudents}
-                  type="button"
-                >
-                  ↓ Export all students
-                </button>
+                  <h1>Students</h1>
 
-                <button
-                  className="button button-primary"
-                  onClick={() => {
-                    resetStudentForm();
-                    setNotice("");
-                    setActivePage("create");
-                  }}
-                >
-                  ＋ Add student
-                </button>
+                  <p className="muted">
+                    Create, search, edit, export and remove
+                    student accounts.
+                  </p>
+                </div>
+
+                <div className="export-actions">
+                  <button
+                    className="button button-outline"
+                    onClick={exportAllStudents}
+                    type="button"
+                  >
+                    ↓ Export all students
+                  </button>
+
+                  <button
+                    className="button button-primary"
+                    onClick={() => {
+                      resetStudentForm();
+                      setNotice("");
+                      setActivePage("create");
+                    }}
+                    type="button"
+                  >
+                    ＋ Add student
+                  </button>
+                </div>
               </div>
-
 
               <section className="panel">
                 <div className="table-toolbar">
                   <div>
                     <h2>
                       All students{" "}
-                      <span className="count-badge">{students.length}</span>
+                      <span className="count-badge">
+                        {students.length}
+                      </span>
                     </h2>
-                    <p className="muted">Student account directory</p>
+
+                    <p className="muted">
+                      Student account directory
+                    </p>
                   </div>
 
                   <input
@@ -745,7 +924,9 @@ function App() {
                     type="search"
                     placeholder="Search name, email, number or course..."
                     value={search}
-                    onChange={(event) => setSearch(event.target.value)}
+                    onChange={(event) =>
+                      setSearch(event.target.value)
+                    }
                   />
                 </div>
 
@@ -759,14 +940,19 @@ function App() {
             </>
           )}
 
+          {/* CREATE / EDIT STUDENT PAGE */}
           {activePage === "create" && (
             <>
               <div className="page-heading">
                 <div>
-                  <p className="eyebrow">ACCOUNT MANAGEMENT</p>
+                  <p className="eyebrow">
+                    ACCOUNT MANAGEMENT
+                  </p>
 
                   <h1>
-                    {editingId ? "Edit student" : "Create student account"}
+                    {editingId
+                      ? "Edit student"
+                      : "Create student account"}
                   </h1>
 
                   <p className="muted">
@@ -781,6 +967,7 @@ function App() {
                 <div className="panel-heading">
                   <div>
                     <h2>Student information</h2>
+
                     <p className="muted">
                       Fields marked with * are required.
                     </p>
@@ -793,7 +980,10 @@ function App() {
                 >
                   <div className="form-grid">
                     <div className="field">
-                      <label htmlFor="student-name">Full name *</label>
+                      <label htmlFor="student-name">
+                        Full name *
+                      </label>
+
                       <input
                         id="student-name"
                         required
@@ -809,7 +999,10 @@ function App() {
                     </div>
 
                     <div className="field">
-                      <label htmlFor="student-email">Email address *</label>
+                      <label htmlFor="student-email">
+                        Email address *
+                      </label>
+
                       <input
                         id="student-email"
                         type="email"
@@ -826,7 +1019,10 @@ function App() {
                     </div>
 
                     <div className="field">
-                      <label htmlFor="student-number">Student number *</label>
+                      <label htmlFor="student-number">
+                        Student number *
+                      </label>
+
                       <input
                         id="student-number"
                         required
@@ -845,6 +1041,7 @@ function App() {
                       <label htmlFor="student-course">
                         Course / programme *
                       </label>
+
                       <input
                         id="student-course"
                         required
@@ -864,6 +1061,7 @@ function App() {
                         <label htmlFor="student-password">
                           Initial password *
                         </label>
+
                         <input
                           id="student-password"
                           type="password"
@@ -878,12 +1076,18 @@ function App() {
                           }
                           placeholder="At least 6 characters"
                         />
-                        <small>Share this with the student privately.</small>
+
+                        <small>
+                          Share this with the student privately.
+                        </small>
                       </div>
                     )}
 
                     <div className="field">
-                      <label htmlFor="student-year">Academic year</label>
+                      <label htmlFor="student-year">
+                        Academic year
+                      </label>
+
                       <select
                         id="student-year"
                         value={studentForm.year}
@@ -904,7 +1108,10 @@ function App() {
                   </div>
 
                   {notice && (
-                    <div className="alert alert-info" role="status">
+                    <div
+                      className="alert alert-info"
+                      role="status"
+                    >
                       {notice}
                     </div>
                   )}
@@ -914,7 +1121,9 @@ function App() {
                       className="button button-primary"
                       type="submit"
                     >
-                      {editingId ? "Save changes" : "Create student account"}
+                      {editingId
+                        ? "Save changes"
+                        : "Create student account"}
                     </button>
 
                     <button
@@ -941,7 +1150,7 @@ function App() {
           )}
         </div>
 
-        {/* PRINT FEATURE: This section appears only on the printed page. */}
+        {/* PRINT DOCUMENT */}
         {studentToPrint && (
           <section className="print-document">
             <div className="print-header">
@@ -955,11 +1164,13 @@ function App() {
 
             <div className="print-details">
               <p>
-                <strong>Full Name:</strong> {studentToPrint.name}
+                <strong>Full Name:</strong>{" "}
+                {studentToPrint.name}
               </p>
 
               <p>
-                <strong>Email Address:</strong> {studentToPrint.email}
+                <strong>Email Address:</strong>{" "}
+                {studentToPrint.email}
               </p>
 
               <p>
@@ -968,7 +1179,8 @@ function App() {
               </p>
 
               <p>
-                <strong>Course / Programme:</strong> {studentToPrint.course}
+                <strong>Course / Programme:</strong>{" "}
+                {studentToPrint.course}
               </p>
 
               <p>
@@ -997,63 +1209,13 @@ function App() {
   );
 }
 
-// EXPORT FEATURE: Download all student records as a CSV file.
-function exportAllStudents() {
-  if (students.length === 0) {
-    setNotice("There are no students to export.");
-    return;
-  }
-
-  const headers = [
-    "Full Name",
-    "Email Address",
-    "Student Number",
-    "Course",
-    "Academic Year",
-    "Account Status",
-    "Date Created",
-  ];
-
-  const rows = students.map((student) => [
-    student.name,
-    student.email,
-    student.studentNumber,
-    student.course,
-    student.year || "Year 1",
-    "Active",
-    student.createdAt
-      ? new Date(student.createdAt).toLocaleDateString()
-      : "",
-  ]);
-
-  // Escape special CSV characters safely.
-  const csvContent = [headers, ...rows]
-    .map((row) =>
-      row
-        .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
-        .join(",")
-    )
-    .join("\r\n");
-
-  // Add a UTF-8 BOM so Excel displays characters correctly.
-  const blob = new Blob(["\uFEFF" + csvContent], {
-    type: "text/csv;charset=utf-8;",
-  });
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = "all_students.csv";
-  link.click();
-
-  URL.revokeObjectURL(url);
-
-  setNotice("All student records exported successfully.");
-}
-
-// Reusable student table.
-function StudentTable({ students, onEdit, onDelete, onPrint }) {
+// REUSABLE STUDENT TABLE.
+function StudentTable({
+  students,
+  onEdit,
+  onDelete,
+  onPrint,
+}) {
   if (!students.length) {
     return (
       <div className="empty-state">
@@ -1099,7 +1261,9 @@ function StudentTable({ students, onEdit, onDelete, onPrint }) {
               <td>{student.year || "Year 1"}</td>
 
               <td>
-                <span className="status-pill">● Active</span>
+                <span className="status-pill">
+                  ● Active
+                </span>
               </td>
 
               <td>
