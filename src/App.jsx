@@ -707,14 +707,15 @@ function App() {
 
           {activePage === "students" && (
             <>
-              <div className="page-heading">
-                <div>
-                  <p className="eyebrow">STUDENT DIRECTORY</p>
-                  <h1>Students</h1>
-                  <p className="muted">
-                    Create, search, edit and remove student accounts.
-                  </p>
-                </div>
+
+              <div className="export-actions">
+                <button
+                  className="button button-outline"
+                  onClick={exportAllStudents}
+                  type="button"
+                >
+                  ↓ Export all students
+                </button>
 
                 <button
                   className="button button-primary"
@@ -727,6 +728,7 @@ function App() {
                   ＋ Add student
                 </button>
               </div>
+
 
               <section className="panel">
                 <div className="table-toolbar">
@@ -993,6 +995,61 @@ function App() {
       </main>
     </div>
   );
+}
+
+// EXPORT FEATURE: Download all student records as a CSV file.
+function exportAllStudents() {
+  if (students.length === 0) {
+    setNotice("There are no students to export.");
+    return;
+  }
+
+  const headers = [
+    "Full Name",
+    "Email Address",
+    "Student Number",
+    "Course",
+    "Academic Year",
+    "Account Status",
+    "Date Created",
+  ];
+
+  const rows = students.map((student) => [
+    student.name,
+    student.email,
+    student.studentNumber,
+    student.course,
+    student.year || "Year 1",
+    "Active",
+    student.createdAt
+      ? new Date(student.createdAt).toLocaleDateString()
+      : "",
+  ]);
+
+  // Escape special CSV characters safely.
+  const csvContent = [headers, ...rows]
+    .map((row) =>
+      row
+        .map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`)
+        .join(",")
+    )
+    .join("\r\n");
+
+  // Add a UTF-8 BOM so Excel displays characters correctly.
+  const blob = new Blob(["\uFEFF" + csvContent], {
+    type: "text/csv;charset=utf-8;",
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = "all_students.csv";
+  link.click();
+
+  URL.revokeObjectURL(url);
+
+  setNotice("All student records exported successfully.");
 }
 
 // Reusable student table.
