@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import "./app.css";
 
+// A unique name used to save this application data in the browser.
 const STORAGE_KEY = "student_manager";
+// This is the manager login. Real applications should check users on a backend.
 const MANAGER = {
   id: "manager-1",
   name: "School Manager",
@@ -10,18 +12,22 @@ const MANAGER = {
   role: "manager",
 };
 
+// Load saved students from localStorage when the application opens.
 function readStore() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (saved && Array.isArray(saved.students)) return saved;
   } catch {
-    // Start with the demo manager if saved data is invalid.
+    // Start with the manager if saved data is invalid.
   }
   return { students: [] };
 }
 
+// App is the main component. It controls login, manager pages and student pages.
 function App() {
+  // store contains the student list. setStore updates that list.
   const [store, setStore] = useState(readStore);
+  // session tells us who is currently logged in (manager or student).
   const [session, setSession] = useState(() => {
     try {
       return JSON.parse(sessionStorage.getItem("school_session") || "null");
@@ -39,15 +45,18 @@ function App() {
   });
   const [editingId, setEditingId] = useState(null);
 
+  // Save student information whenever store changes.
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
   }, [store]);
 
+  // Keep the current login for this browser tab.
   useEffect(() => {
     if (session) sessionStorage.setItem("school_session", JSON.stringify(session));
     else sessionStorage.removeItem("school_session");
   }, [session]);
 
+  // A short name for the list of all students.
   const students = store.students || [];
   const visibleStudents = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -62,6 +71,7 @@ function App() {
     ? students.find((student) => student.id === session.id)
     : null;
 
+  // Check the manager login first, then check the student accounts.
   function handleLogin(event) {
     event.preventDefault();
     setLoginError("");
@@ -83,6 +93,7 @@ function App() {
     setLogin({ email: "", password: "" });
   }
 
+  // Sign out and return to the login screen.
   function handleLogout() {
     setSession(null);
     setActivePage("overview");
@@ -95,6 +106,7 @@ function App() {
     setEditingId(null);
   }
 
+  // The manager uses this function to create a student or save edited details.
   function handleStudentSubmit(event) {
     event.preventDefault();
     const name = studentForm.name.trim();
@@ -147,6 +159,7 @@ function App() {
     setActivePage("students");
   }
 
+  // Put the selected student details into the form so the manager can edit them.
   function editStudent(student) {
     setStudentForm({
       name: student.name,
@@ -161,6 +174,7 @@ function App() {
     setActivePage("create");
   }
 
+  // Delete a student only after the manager confirms.
   function deleteStudent(student) {
     if (!window.confirm(`Delete the account for ${student.name}? This cannot be undone.`)) return;
     setStore((previous) => ({
@@ -170,6 +184,7 @@ function App() {
     setNotice(`${student.name}'s account was deleted.`);
   }
 
+  // If nobody is logged in, show the login form.
   if (!session) {
     return (
       <main className="login-shell">
@@ -191,17 +206,18 @@ function App() {
             <button className="button button-primary button-full" type="submit">Sign in</button>
           </form>
           <div className="login-help">
-            <strong>Demo manager account</strong>
+            <strong>Manager account</strong>
             <span>Email: manager@school.com</span>
             <span>Password: Admin123!</span>
             <small>Students cannot self-register. The manager creates each student account.</small>
           </div>
         </section>
-        <p className="login-footer">Student Management System · Demo application</p>
+        <p className="login-footer">Student Management System · application</p>
       </main>
     );
   }
 
+  // If the logged-in person is a student, show only the student dashboard.
   if (session.role === "student") {
     if (!currentStudent) {
       return <main className="login-shell"><section className="login-card">
@@ -250,6 +266,7 @@ function App() {
   }
 
   const isManager = session.role === "manager";
+  // Otherwise, the logged-in person is the manager. Show manager pages.
   return (
     <div className="portal-layout">
       <aside className="sidebar">
@@ -312,6 +329,7 @@ function App() {
   );
 }
 
+// Reusable table used on the manager overview and students pages.
 function StudentTable({ students, onEdit, onDelete }) {
   if (!students.length) return <div className="empty-state"><div>♙</div><h3>No students yet</h3><p>Create a student account to get started.</p></div>;
   return <div className="table-wrap"><table className="students-table">
