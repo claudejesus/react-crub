@@ -1,568 +1,328 @@
-// import { useState } from 'react'
-// import heroImg from './assets/hero.png'
-// import reactLogo from './assets/react.svg'
-// import viteLogo from './assets/vite.svg'
-// import './App.css'
+import { useEffect, useMemo, useState } from "react";
+import "./app.css";
 
-// function App() {
-//   const [count, setCount] = useState(0)
+const STORAGE_KEY = "student_manager";
+const MANAGER = {
+  id: "manager-1",
+  name: "School Manager",
+  email: "manager@school.com",
+  password: "Admin123!",
+  role: "manager",
+};
 
-//   return (
-//     <>
-//       <section id="center">
-//         <div className="hero">
-//           <img src={heroImg} className="base" width="170" height="179" alt="" />
-//           <img src={reactLogo} className="framework" alt="React logo" />
-//           <img src={viteLogo} className="vite" alt="Vite logo" />
-//         </div>
-//         <div>
-//           <h1>Get started</h1>
-//           <p>
-//             Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-//           </p>
-//         </div>
-//         <button
-//           type="button"
-//           className="counter"
-//           onClick={() => setCount((count) => count + 1)}
-//         >
-//           Count is {count}
-//         </button>
-//       </section>
-
-//       <div className="ticks"></div>
-
-//       <section id="next-steps">
-//         <div id="docs">
-//           <svg className="icon" role="presentation" aria-hidden="true">
-//             <use href="/icons.svg#documentation-icon"></use>
-//           </svg>
-//           <h2>Documentation</h2>
-//           <p>Your questions, answered</p>
-//           <ul>
-//             <li>
-//               <a href="https://vite.dev/" target="_blank">
-//                 <img className="logo" src={viteLogo} alt="" />
-//                 Explore Vite
-//               </a>
-//             </li>
-//             <li>
-//               <a href="https://react.dev/" target="_blank">
-//                 <img className="button-icon" src={reactLogo} alt="" />
-//                 Learn more
-//               </a>
-//             </li>
-//           </ul>
-//         </div>
-//         <div id="social">
-//           <svg className="icon" role="presentation" aria-hidden="true">
-//             <use href="/icons.svg#social-icon"></use>
-//           </svg>
-//           <h2>Connect with us</h2>
-//           <p>Join the Vite community</p>
-//           <ul>
-//             <li>
-//               <a href="https://github.com/vitejs/vite" target="_blank">
-//                 <svg
-//                   className="button-icon"
-//                   role="presentation"
-//                   aria-hidden="true"
-//                 >
-//                   <use href="/icons.svg#github-icon"></use>
-//                 </svg>
-//                 GitHub
-//               </a>
-//             </li>
-//             <li>
-//               <a href="https://chat.vite.dev/" target="_blank">
-//                 <svg
-//                   className="button-icon"
-//                   role="presentation"
-//                   aria-hidden="true"
-//                 >
-//                   <use href="/icons.svg#discord-icon"></use>
-//                 </svg>
-//                 Discord
-//               </a>
-//             </li>
-//             <li>
-//               <a href="https://x.com/vite_js" target="_blank">
-//                 <svg
-//                   className="button-icon"
-//                   role="presentation"
-//                   aria-hidden="true"
-//                 >
-//                   <use href="/icons.svg#x-icon"></use>
-//                 </svg>
-//                 X.com
-//               </a>
-//             </li>
-//             <li>
-//               <a href="https://bsky.app/profile/vite.dev" target="_blank">
-//                 <svg
-//                   className="button-icon"
-//                   role="presentation"
-//                   aria-hidden="true"
-//                 >
-//                   <use href="/icons.svg#bluesky-icon"></use>
-//                 </svg>
-//                 Bluesky
-//               </a>
-//             </li>
-//           </ul>
-//         </div>
-//       </section>
-
-//       <div className="ticks"></div>
-//       <section id="spacer"></section>
-//     </>
-//   )
-// }
-
-// export default App
-
-
-
-import { useEffect, useState } from "react";
-import "./App.css";
+function readStore() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (saved && Array.isArray(saved.students)) return saved;
+  } catch {
+    // Start with the demo manager if saved data is invalid.
+  }
+  return { students: [] };
+}
 
 function App() {
-  // Authentication state
-  const [users, setUsers] = useState(() => {
-    return JSON.parse(localStorage.getItem("users") || "[]");
+  const [store, setStore] = useState(readStore);
+  const [session, setSession] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem("school_session") || "null");
+    } catch {
+      return null;
+    }
   });
-
-  const [currentUser, setCurrentUser] = useState(() => {
-    return JSON.parse(localStorage.getItem("currentUser") || "null");
+  const [login, setLogin] = useState({ email: "", password: "" });
+  const [loginError, setLoginError] = useState("");
+  const [activePage, setActivePage] = useState("overview");
+  const [search, setSearch] = useState("");
+  const [notice, setNotice] = useState("");
+  const [studentForm, setStudentForm] = useState({
+    name: "", email: "", password: "", studentNumber: "", course: "", year: "Year 1"
   });
-
-  const [page, setPage] = useState("login");
-  const [error, setError] = useState("");
-
-  // Authentication form
-  const [authForm, setAuthForm] = useState({
-    name: "",
-    email: "",
-    password: "",
-    confirmPassword: "",
-  });
-
-  // Student CRUD state
-  const [students, setStudents] = useState(() => {
-    return JSON.parse(localStorage.getItem("students") || "[]");
-  });
-
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    course: "",
-  });
-
-  const [editId, setEditId] = useState(null);
-
-  // Save data
-  useEffect(() => {
-    localStorage.setItem("users", JSON.stringify(users));
-  }, [users]);
+  const [editingId, setEditingId] = useState(null);
 
   useEffect(() => {
-    localStorage.setItem("currentUser", JSON.stringify(currentUser));
-  }, [currentUser]);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  }, [store]);
 
   useEffect(() => {
-    localStorage.setItem("students", JSON.stringify(students));
-  }, [students]);
+    if (session) sessionStorage.setItem("school_session", JSON.stringify(session));
+    else sessionStorage.removeItem("school_session");
+  }, [session]);
 
-  // Authentication input
-  const handleAuthChange = (e) => {
-    setAuthForm({
-      ...authForm,
-      [e.target.name]: e.target.value,
-    });
-    setError("");
-  };
-
-  // Registration
-  const handleRegister = (e) => {
-    e.preventDefault();
-
-    const name = authForm.name.trim();
-    const email = authForm.email.trim().toLowerCase();
-
-    if (!name || !email || !authForm.password || !authForm.confirmPassword) {
-      setError("Please fill in all fields.");
-      return;
-    }
-
-    if (authForm.password.length < 6) {
-      setError("Password must contain at least 6 characters.");
-      return;
-    }
-
-    if (authForm.password !== authForm.confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-
-    const exists = users.some((user) => user.email === email);
-
-    if (exists) {
-      setError("This email is already registered.");
-      return;
-    }
-
-    const newUser = {
-      id: Date.now(),
-      name,
-      email,
-      password: authForm.password,
-    };
-
-    setUsers([...users, newUser]);
-    setAuthForm({
-      name: "",
-      email: "",
-      password: "",
-      confirmPassword: "",
-    });
-    setError("");
-    setPage("login");
-    alert("Registration successful! Please log in.");
-  };
-
-  // Login
-  const handleLogin = (e) => {
-    e.preventDefault();
-
-    const email = authForm.email.trim().toLowerCase();
-
-    const user = users.find(
-      (item) =>
-        item.email === email && item.password === authForm.password
+  const students = store.students || [];
+  const visibleStudents = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return students;
+    return students.filter((student) =>
+      [student.name, student.email, student.studentNumber, student.course, student.year]
+        .some((value) => String(value || "").toLowerCase().includes(term))
     );
+  }, [students, search]);
 
-    if (!user) {
-      setError("Invalid email or password.");
+  const currentStudent = session?.role === "student"
+    ? students.find((student) => student.id === session.id)
+    : null;
+
+  function handleLogin(event) {
+    event.preventDefault();
+    setLoginError("");
+    const email = login.email.trim().toLowerCase();
+    if (email === MANAGER.email && login.password === MANAGER.password) {
+      setSession({ id: MANAGER.id, name: MANAGER.name, email: MANAGER.email, role: "manager" });
+      setActivePage("overview");
+      setLogin({ email: "", password: "" });
+      return;
+    }
+    const student = students.find(
+      (item) => item.email.toLowerCase() === email && item.password === login.password
+    );
+    if (!student) {
+      setLoginError("Invalid email or password. Ask the manager if you need an account.");
+      return;
+    }
+    setSession({ id: student.id, name: student.name, email: student.email, role: "student" });
+    setLogin({ email: "", password: "" });
+  }
+
+  function handleLogout() {
+    setSession(null);
+    setActivePage("overview");
+    setSearch("");
+    setNotice("");
+  }
+
+  function resetStudentForm() {
+    setStudentForm({ name: "", email: "", password: "", studentNumber: "", course: "", year: "Year 1" });
+    setEditingId(null);
+  }
+
+  function handleStudentSubmit(event) {
+    event.preventDefault();
+    const name = studentForm.name.trim();
+    const email = studentForm.email.trim().toLowerCase();
+    const studentNumber = studentForm.studentNumber.trim();
+    const course = studentForm.course.trim();
+    if (!name || !email || !studentNumber || !course || (!editingId && !studentForm.password)) {
+      setNotice("Please complete all required fields.");
+      return;
+    }
+    const duplicateEmail = students.some((student) => student.email.toLowerCase() === email && student.id !== editingId);
+    const duplicateNumber = students.some((student) => student.studentNumber.toLowerCase() === studentNumber.toLowerCase() && student.id !== editingId);
+    if (duplicateEmail) {
+      setNotice("A student account already uses this email address.");
+      return;
+    }
+    if (duplicateNumber) {
+      setNotice("This student number is already in use.");
+      return;
+    }
+    if (!editingId && studentForm.password.length < 6) {
+      setNotice("The initial password must contain at least 6 characters.");
       return;
     }
 
-    setCurrentUser({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-    });
-
-    setAuthForm({
-      name: "",
-      email: "",
-      password: "",
-      confirmPassword: "",
-    });
-
-    setError("");
-  };
-
-  // Logout
-  const handleLogout = () => {
-    setCurrentUser(null);
-    setPage("login");
-    setForm({ name: "", email: "", course: "" });
-    setEditId(null);
-  };
-
-  // Student form inputs
-  const handleChange = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  // CREATE and UPDATE
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    if (!form.name.trim() || !form.email.trim() || !form.course.trim()) {
-      alert("Please fill in all fields.");
-      return;
-    }
-
-    if (editId !== null) {
-      setStudents(
-        students.map((student) =>
-          student.id === editId
-            ? { ...student, ...form }
-            : student
-        )
-      );
-      setEditId(null);
+    if (editingId) {
+      setStore((previous) => ({
+        ...previous,
+        students: previous.students.map((student) => student.id === editingId
+          ? { ...student, name, email, studentNumber, course, year: studentForm.year }
+          : student)
+      }));
+      setNotice("Student details updated successfully.");
     } else {
       const newStudent = {
-        id: Date.now(),
-        ...form,
-        userId: currentUser.id,
+        id: `student-${Date.now()}`,
+        name,
+        email,
+        password: studentForm.password,
+        studentNumber,
+        course,
+        year: studentForm.year,
+        createdAt: new Date().toISOString(),
+        role: "student",
       };
-
-      setStudents([...students, newStudent]);
+      setStore((previous) => ({ ...previous, students: [...previous.students, newStudent] }));
+      setNotice(`Account created for ${name}. Give the student their login email and initial password securely.`);
     }
+    resetStudentForm();
+    setActivePage("students");
+  }
 
-    setForm({ name: "", email: "", course: "" });
-  };
-
-  // EDIT
-  const handleEdit = (student) => {
-    setForm({
+  function editStudent(student) {
+    setStudentForm({
       name: student.name,
       email: student.email,
+      password: "",
+      studentNumber: student.studentNumber,
       course: student.course,
+      year: student.year || "Year 1",
     });
+    setEditingId(student.id);
+    setNotice("");
+    setActivePage("create");
+  }
 
-    setEditId(student.id);
-  };
+  function deleteStudent(student) {
+    if (!window.confirm(`Delete the account for ${student.name}? This cannot be undone.`)) return;
+    setStore((previous) => ({
+      ...previous,
+      students: previous.students.filter((item) => item.id !== student.id)
+    }));
+    setNotice(`${student.name}'s account was deleted.`);
+  }
 
-  // DELETE
-  const handleDelete = (id) => {
-    if (window.confirm("Are you sure you want to delete this student?")) {
-      setStudents(students.filter((student) => student.id !== id));
+  if (!session) {
+    return (
+      <main className="login-shell">
+        <section className="login-card">
+          <div className="brand-mark">SM</div>
+          <p className="eyebrow">SCHOOL MANAGEMENT PORTAL</p>
+          <h1>Welcome back</h1>
+          <p className="muted">Sign in to access your student or manager dashboard.</p>
+          {loginError && <div className="alert alert-error" role="alert">{loginError}</div>}
+          <form onSubmit={handleLogin} className="login-form">
+            <label htmlFor="login-email">Email address</label>
+            <input id="login-email" type="email" autoComplete="username" required
+              placeholder="name@school.com" value={login.email}
+              onChange={(event) => setLogin({ ...login, email: event.target.value })} />
+            <label htmlFor="login-password">Password</label>
+            <input id="login-password" type="password" autoComplete="current-password" required
+              placeholder="Enter your password" value={login.password}
+              onChange={(event) => setLogin({ ...login, password: event.target.value })} />
+            <button className="button button-primary button-full" type="submit">Sign in</button>
+          </form>
+          <div className="login-help">
+            <strong>Demo manager account</strong>
+            <span>Email: manager@school.com</span>
+            <span>Password: Admin123!</span>
+            <small>Students cannot self-register. The manager creates each student account.</small>
+          </div>
+        </section>
+        <p className="login-footer">Student Management System · Demo application</p>
+      </main>
+    );
+  }
+
+  if (session.role === "student") {
+    if (!currentStudent) {
+      return <main className="login-shell"><section className="login-card">
+        <h1>Account unavailable</h1><p className="muted">Your account may have been removed by the manager.</p>
+        <button className="button button-primary" onClick={handleLogout}>Back to sign in</button>
+      </section></main>;
     }
-  };
-
-  // CANCEL EDIT
-  const handleCancel = () => {
-    setForm({ name: "", email: "", course: "" });
-    setEditId(null);
-  };
-
-  // Show only current user's students
-  const myStudents = students.filter(
-    (student) => student.userId === currentUser?.id
-  );
-
-  // LOGIN PAGE
-  if (!currentUser && page === "login") {
     return (
-      <div className="auth-page">
-        <div className="auth-card">
-          <div className="auth-icon">🎓</div>
-          <h1>Welcome Back!</h1>
-          <p className="auth-subtitle">Login to your student dashboard</p>
-
-          {error && <div className="error-message">{error}</div>}
-
-          <form onSubmit={handleLogin}>
-            <label>Email Address</label>
-            <input
-              type="email"
-              name="email"
-              placeholder="Enter your email"
-              value={authForm.email}
-              onChange={handleAuthChange}
-            />
-
-            <label>Password</label>
-            <input
-              type="password"
-              name="password"
-              placeholder="Enter your password"
-              value={authForm.password}
-              onChange={handleAuthChange}
-            />
-
-            <button className="auth-btn" type="submit">
-              Login
-            </button>
-          </form>
-
-          <p className="auth-switch">
-            Don't have an account?{" "}
-            <button type="button" onClick={() => {
-              setError("");
-              setPage("register");
-            }}>
-              Register
-            </button>
-          </p>
-        </div>
+      <div className="portal-layout student-layout">
+        <aside className="sidebar">
+          <div className="sidebar-brand"><span className="brand-mark small">SM</span><span>Student Portal</span></div>
+          <div className="sidebar-label">MY SPACE</div>
+          <button className="nav-link active"><span>▦</span> My dashboard</button>
+          <div className="sidebar-bottom">
+            <div className="profile-mini"><div className="avatar">{currentStudent.name.charAt(0).toUpperCase()}</div>
+              <div><strong>{currentStudent.name}</strong><small>Student</small></div></div>
+            <button className="nav-link logout-link" onClick={handleLogout}><span>↪</span> Sign out</button>
+          </div>
+        </aside>
+        <main className="main-area">
+          <header className="topbar"><div><span className="muted">Student portal /</span> Dashboard</div>
+            <span className="topbar-user">Welcome, {currentStudent.name.split(" ")[0]}</span></header>
+          <div className="page-content">
+            <div className="page-heading"><div><p className="eyebrow">YOUR LEARNING SPACE</p><h1>My dashboard</h1>
+              <p className="muted">View your registered student information.</p></div></div>
+            <section className="welcome-panel"><div><p className="eyebrow light">WELCOME BACK</p>
+              <h2>Hello, {currentStudent.name.split(" ")[0]}!</h2><p>Your student account is active. Contact the school manager if any information needs to be corrected.</p></div>
+              <div className="welcome-symbol">✦</div></section>
+            <div className="stat-grid student-stats">
+              <article className="stat-card"><span className="stat-icon blue">▣</span><div><p>Student number</p><h3>{currentStudent.studentNumber}</h3></div></article>
+              <article className="stat-card"><span className="stat-icon purple">⌂</span><div><p>Programme / course</p><h3>{currentStudent.course}</h3></div></article>
+              <article className="stat-card"><span className="stat-icon green">◷</span><div><p>Academic level</p><h3>{currentStudent.year || "Year 1"}</h3></div></article>
+            </div>
+            <section className="panel profile-panel"><div className="panel-heading"><div><h2>My profile</h2><p className="muted">Personal details registered by your manager.</p></div><span className="status-pill">● Active account</span></div>
+              <div className="profile-grid">
+                <div><small>Full name</small><strong>{currentStudent.name}</strong></div>
+                <div><small>Email address</small><strong>{currentStudent.email}</strong></div>
+                <div><small>Student number</small><strong>{currentStudent.studentNumber}</strong></div>
+                <div><small>Course</small><strong>{currentStudent.course}</strong></div>
+                <div><small>Academic year</small><strong>{currentStudent.year || "Year 1"}</strong></div>
+              </div></section>
+          </div>
+        </main>
       </div>
     );
   }
 
-  // REGISTRATION PAGE
-  if (!currentUser && page === "register") {
-    return (
-      <div className="auth-page">
-        <div className="auth-card">
-          <div className="auth-icon">👤</div>
-          <h1>Create Account</h1>
-          <p className="auth-subtitle">Register to get started</p>
-
-          {error && <div className="error-message">{error}</div>}
-
-          <form onSubmit={handleRegister}>
-            <label>Full Name</label>
-            <input
-              type="text"
-              name="name"
-              placeholder="Enter your full name"
-              value={authForm.name}
-              onChange={handleAuthChange}
-            />
-
-            <label>Email Address</label>
-            <input
-              type="email"
-              name="email"
-              placeholder="Enter your email"
-              value={authForm.email}
-              onChange={handleAuthChange}
-            />
-
-            <label>Password</label>
-            <input
-              type="password"
-              name="password"
-              placeholder="Minimum 6 characters"
-              value={authForm.password}
-              onChange={handleAuthChange}
-            />
-
-            <label>Confirm Password</label>
-            <input
-              type="password"
-              name="confirmPassword"
-              placeholder="Confirm your password"
-              value={authForm.confirmPassword}
-              onChange={handleAuthChange}
-            />
-
-            <button className="auth-btn" type="submit">
-              Create Account
-            </button>
-          </form>
-
-          <p className="auth-switch">
-            Already have an account?{" "}
-            <button type="button" onClick={() => {
-              setError("");
-              setPage("login");
-            }}>
-              Login
-            </button>
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // STUDENT DASHBOARD
+  const isManager = session.role === "manager";
   return (
-    <div className="container">
-      <header className="dashboard-header">
-        <div>
-          <h1>Student Management System</h1>
-          <p>Welcome, {currentUser.name}!</p>
+    <div className="portal-layout">
+      <aside className="sidebar">
+        <div className="sidebar-brand"><span className="brand-mark small">SM</span><span>Manager Portal</span></div>
+        <div className="sidebar-label">MANAGEMENT</div>
+        <button className={`nav-link ${activePage === "overview" ? "active" : ""}`} onClick={() => { setActivePage("overview"); setNotice(""); }}><span>▦</span> Overview</button>
+        <button className={`nav-link ${activePage === "students" ? "active" : ""}`} onClick={() => { setActivePage("students"); setNotice(""); }}><span>♙</span> Students</button>
+        <button className={`nav-link ${activePage === "create" ? "active" : ""}`} onClick={() => { resetStudentForm(); setNotice(""); setActivePage("create"); }}><span>＋</span> Create student</button>
+        <div className="sidebar-bottom">
+          <div className="profile-mini"><div className="avatar">M</div><div><strong>{session.name}</strong><small>Manager</small></div></div>
+          <button className="nav-link logout-link" onClick={handleLogout}><span>↪</span> Sign out</button>
         </div>
-
-        <button className="logout-btn" onClick={handleLogout}>
-          Logout
-        </button>
-      </header>
-
-      <div className="card">
-        <h2>{editId !== null ? "Edit Student" : "Add New Student"}</h2>
-
-        <form onSubmit={handleSubmit}>
-          <input
-            type="text"
-            name="name"
-            placeholder="Student Name"
-            value={form.name}
-            onChange={handleChange}
-          />
-
-          <input
-            type="email"
-            name="email"
-            placeholder="Email Address"
-            value={form.email}
-            onChange={handleChange}
-          />
-
-          <input
-            type="text"
-            name="course"
-            placeholder="Course"
-            value={form.course}
-            onChange={handleChange}
-          />
-
-          <button className="add-btn" type="submit">
-            {editId !== null ? "Update Student" : "Add Student"}
-          </button>
-
-          {editId !== null && (
-            <button
-              type="button"
-              className="cancel-btn"
-              onClick={handleCancel}
-            >
-              Cancel
-            </button>
-          )}
-        </form>
-      </div>
-
-      <div className="card">
-        <h2>My Student Records ({myStudents.length})</h2>
-
-        <div className="table-container">
-          <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Course</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {myStudents.length === 0 ? (
-                <tr>
-                  <td colSpan="5">No students found. Add a student!</td>
-                </tr>
-              ) : (
-                myStudents.map((student, index) => (
-                  <tr key={student.id}>
-                    <td>{index + 1}</td>
-                    <td>{student.name}</td>
-                    <td>{student.email}</td>
-                    <td>{student.course}</td>
-                    <td>
-                      <button
-                        className="edit-btn"
-                        onClick={() => handleEdit(student)}
-                      >
-                        Edit
-                      </button>
-
-                      <button
-                        className="delete-btn"
-                        onClick={() => handleDelete(student.id)}
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      </aside>
+      <main className="main-area">
+        <header className="topbar"><div><span className="muted">Manager portal /</span> {activePage === "create" ? (editingId ? "Edit student" : "Create student") : activePage === "students" ? "Students" : "Overview"}</div>
+          <span className="topbar-user">● {session.name}</span></header>
+        <div className="page-content">
+          {activePage === "overview" && <>
+            <div className="page-heading"><div><p className="eyebrow">SCHOOL ADMINISTRATION</p><h1>Overview</h1><p className="muted">Manage student accounts and keep student records up to date.</p></div>
+              <button className="button button-primary" onClick={() => { resetStudentForm(); setNotice(""); setActivePage("create"); }}>＋ Create student account</button></div>
+            <div className="stat-grid">
+              <article className="stat-card"><span className="stat-icon blue">♙</span><div><p>Total students</p><h3>{students.length}</h3><small>Registered accounts</small></div></article>
+              <article className="stat-card"><span className="stat-icon purple">▣</span><div><p>Courses</p><h3>{new Set(students.map(s => s.course)).size}</h3><small>Unique programmes</small></div></article>
+              <article className="stat-card"><span className="stat-icon green">✓</span><div><p>Active accounts</p><h3>{students.length}</h3><small>Student accounts created</small></div></article>
+            </div>
+            <section className="panel"><div className="panel-heading"><div><h2>Recently added students</h2><p className="muted">The latest student accounts created by you.</p></div>
+              <button className="button button-outline" onClick={() => setActivePage("students")}>View all students →</button></div>
+              <StudentTable students={[...students].slice(-5).reverse()} onEdit={editStudent} onDelete={deleteStudent} /></section>
+          </>}
+          {activePage === "students" && <>
+            <div className="page-heading"><div><p className="eyebrow">STUDENT DIRECTORY</p><h1>Students</h1><p className="muted">Create, search, edit and remove student accounts.</p></div>
+              <button className="button button-primary" onClick={() => { resetStudentForm(); setNotice(""); setActivePage("create"); }}>＋ Add student</button></div>
+            <section className="panel"><div className="table-toolbar"><div><h2>All students <span className="count-badge">{students.length}</span></h2><p className="muted">Student account directory</p></div>
+              <input className="search-input" type="search" placeholder="Search name, email, number or course..." value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+              <StudentTable students={visibleStudents} onEdit={editStudent} onDelete={deleteStudent} /></section>
+          </>}
+          {activePage === "create" && <>
+            <div className="page-heading"><div><p className="eyebrow">ACCOUNT MANAGEMENT</p><h1>{editingId ? "Edit student" : "Create student account"}</h1>
+              <p className="muted">{editingId ? "Update the student's registered details." : "Create login credentials and academic details for a new student."}</p></div></div>
+            <section className="panel form-panel"><div className="panel-heading"><div><h2>Student information</h2><p className="muted">Fields marked with * are required.</p></div></div>
+              <form className="student-form" onSubmit={handleStudentSubmit}>
+                <div className="form-grid">
+                  <div className="field"><label htmlFor="student-name">Full name *</label><input id="student-name" required value={studentForm.name} onChange={e => setStudentForm({ ...studentForm, name: e.target.value })} placeholder="e.g. Alex Smith" /></div>
+                  <div className="field"><label htmlFor="student-email">Email address *</label><input id="student-email" type="email" required value={studentForm.email} onChange={e => setStudentForm({ ...studentForm, email: e.target.value })} placeholder="student@example.com" /></div>
+                  <div className="field"><label htmlFor="student-number">Student number *</label><input id="student-number" required value={studentForm.studentNumber} onChange={e => setStudentForm({ ...studentForm, studentNumber: e.target.value })} placeholder="e.g. STU-2026-001" /></div>
+                  <div className="field"><label htmlFor="student-course">Course / programme *</label><input id="student-course" required value={studentForm.course} onChange={e => setStudentForm({ ...studentForm, course: e.target.value })} placeholder="e.g. Information Technology" /></div>
+                  {!editingId && <div className="field"><label htmlFor="student-password">Initial password *</label><input id="student-password" type="password" minLength="6" required value={studentForm.password} onChange={e => setStudentForm({ ...studentForm, password: e.target.value })} placeholder="At least 6 characters" /><small>Share this with the student privately.</small></div>}
+                  <div className="field"><label htmlFor="student-year">Academic year</label><select id="student-year" value={studentForm.year} onChange={e => setStudentForm({ ...studentForm, year: e.target.value })}><option>Year 1</option><option>Year 2</option><option>Year 3</option><option>Year 4</option><option>Year 5</option></select></div>
+                </div>
+                {notice && <div className="alert alert-info" role="status">{notice}</div>}
+                <div className="form-actions"><button className="button button-primary" type="submit">{editingId ? "Save changes" : "Create student account"}</button>
+                  <button className="button button-outline" type="button" onClick={() => { resetStudentForm(); setNotice(""); setActivePage("students"); }}>Cancel</button></div>
+              </form>
+            </section>
+          </>}
+          {notice && activePage !== "create" && <div className="alert alert-info" role="status">{notice}</div>}
         </div>
-      </div>
+      </main>
     </div>
   );
+}
+
+function StudentTable({ students, onEdit, onDelete }) {
+  if (!students.length) return <div className="empty-state"><div>♙</div><h3>No students yet</h3><p>Create a student account to get started.</p></div>;
+  return <div className="table-wrap"><table className="students-table">
+    <thead><tr><th>STUDENT</th><th>STUDENT NUMBER</th><th>COURSE</th><th>YEAR</th><th>STATUS</th><th>ACTIONS</th></tr></thead>
+    <tbody>{students.map(student => <tr key={student.id}>
+      <td><div className="student-cell"><div className="avatar">{student.name.charAt(0).toUpperCase()}</div><div><strong>{student.name}</strong><small>{student.email}</small></div></div></td>
+      <td>{student.studentNumber}</td><td>{student.course}</td><td>{student.year || "Year 1"}</td>
+      <td><span className="status-pill">● Active</span></td>
+      <td><div className="action-buttons"><button className="text-button" onClick={() => onEdit(student)}>Edit</button><button className="text-button danger" onClick={() => onDelete(student)}>Delete</button></div></td>
+    </tr>)}</tbody>
+  </table></div>;
 }
 
 export default App;

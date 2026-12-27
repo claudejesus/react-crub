@@ -18,3 +18,9 @@ If you are developing a production application, we recommend using TypeScript wi
 
 
 ![alt text](image.png)
+
+
+
+## Demo manager login
+- Email: `manager@school.com`
+- Password: `Admin123!`
